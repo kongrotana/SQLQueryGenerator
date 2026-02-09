@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>SQL Query Generator</title>
+  <link rel="stylesheet" href="assets/style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo">SQL</div>
+      <div class="brand-text">
+        <div class="title">SQL Query Generator</div>
+        <div class="subtitle">Paste schema → build queries → copy SQL</div>
+      </div>
+    </div>
+
+    <div class="top-actions">
+      <button id="btnLoadSample" class="btn ghost" type="button">Load sample</button>
+      <button id="btnClearAll" class="btn ghost" type="button">Clear</button>
+      <button id="btnTheme" class="btn" type="button" aria-label="Toggle theme">🌗</button>
+    </div>
+  </header>
+
+  <main class="layout">
+    <section class="card">
+      <div class="card-header">
+        <h2>1) Schema (DDL)</h2>
+        <div class="hint">Paste CREATE TABLE statements. We'll auto-detect tables + columns.</div>
+      </div>
+
+      <div class="grid-2">
+        <div>
+          <label class="label" for="ddlInput">DDL input</label>
+          <textarea id="ddlInput" class="textarea" spellcheck="false" placeholder="Example:
+CREATE TABLE Customers (
+  CustomerID INT PRIMARY KEY,
+  FullName NVARCHAR(100),
+  Phone NVARCHAR(30)
+);
+
+CREATE TABLE Orders (
+  OrderID INT PRIMARY KEY,
+  CustomerID INT,
+  OrderDate DATETIME,
+  Total DECIMAL(10,2)
+);
+"></textarea>
+
+          <div class="row">
+            <button id="btnParse" class="btn primary" type="button">Parse schema</button>
+            <span id="schemaStatus" class="status">No schema parsed yet.</span>
+          </div>
+        </div>
+
+        <div>
+          <label class="label">Detected tables</label>
+          <div id="tablesPanel" class="panel">
+            <div class="muted">Paste schema and click <b>Parse schema</b>.</div>
+          </div>
+
+          <div class="divider"></div>
+
+          <label class="label">Tips</label>
+          <ul class="tips">
+            <li>Works offline (pure HTML/CSS/JS).</li>
+            <li>Supports basic <code>CREATE TABLE</code> formats (SQL Server / MySQL / SQLite style).</li>
+            <li>Use <b>Load sample</b> to see a working schema quickly.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-header">
+        <h2>2) Build query</h2>
+        <div class="hint">Select type, table, columns, filters…</div>
+      </div>
+
+      <div class="builder">
+        <div class="row wrap">
+          <div class="field">
+            <label class="label" for="queryType">Query type</label>
+            <select id="queryType" class="select">
+              <option value="select" selected>SELECT</option>
+              <option value="insert">INSERT</option>
+              <option value="update">UPDATE</option>
+              <option value="delete">DELETE</option>
+            </select>
+          </div>
+
+          <div class="field grow">
+            <label class="label" for="tableSelect">Table</label>
+            <select id="tableSelect" class="select">
+              <option value="" selected disabled>— parse schema first —</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label class="label" for="dialect">Dialect</label>
+            <select id="dialect" class="select">
+              <option value="sqlserver" selected>SQL Server</option>
+              <option value="mysql">MySQL</option>
+              <option value="sqlite">SQLite</option>
+              <option value="postgres">PostgreSQL</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- SELECT options -->
+        <div id="selectOptions" class="block">
+          <div class="row wrap">
+            <div class="field grow">
+              <label class="label">Columns</label>
+              <div id="columnsSelect" class="multibox"></div>
+              <div class="small muted">Tip: click to select. Use <b>*</b> to select all.</div>
+            </div>
+
+            <div class="field">
+              <label class="label" for="limitInput">Limit</label>
+              <input id="limitInput" class="input" type="number" min="0" placeholder="e.g. 100" />
+              <div class="small muted">Uses TOP for SQL Server, LIMIT for others.</div>
+            </div>
+          </div>
+
+          <div class="divider"></div>
+
+          <div class="row wrap">
+            <div class="field grow">
+              <label class="label">WHERE filters</label>
+              <div id="whereList" class="where-list"></div>
+              <div class="row">
+                <button id="btnAddWhere" class="btn" type="button">+ Add condition</button>
+                <button id="btnClearWhere" class="btn ghost" type="button">Clear</button>
+              </div>
+            </div>
+
+            <div class="field grow">
+              <label class="label">ORDER BY</label>
+              <div class="row wrap">
+                <select id="orderByCol" class="select grow"></select>
+                <select id="orderByDir" class="select">
+                  <option value="ASC" selected>ASC</option>
+                  <option value="DESC">DESC</option>
+                </select>
+              </div>
+              <div class="small muted">Leave empty for no ordering.</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- INSERT options -->
+        <div id="insertOptions" class="block hidden">
+          <div class="row wrap">
+            <div class="field grow">
+              <label class="label">Values</label>
+              <div id="insertList" class="kv-list"></div>
+              <div class="row">
+                <button id="btnAddInsert" class="btn" type="button">+ Add column/value</button>
+                <button id="btnClearInsert" class="btn ghost" type="button">Clear</button>
+              </div>
+              <div class="small muted">Values are safely quoted as strings unless you mark as raw.</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- UPDATE options -->
+        <div id="updateOptions" class="block hidden">
+          <div class="row wrap">
+            <div class="field grow">
+              <label class="label">SET</label>
+              <div id="setList" class="kv-list"></div>
+              <div class="row">
+                <button id="btnAddSet" class="btn" type="button">+ Add column/value</button>
+                <button id="btnClearSet" class="btn ghost" type="button">Clear</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="divider"></div>
+
+          <div class="row wrap">
+            <div class="field grow">
+              <label class="label">WHERE filters</label>
+              <div id="whereListUpdate" class="where-list"></div>
+              <div class="row">
+                <button id="btnAddWhereUpdate" class="btn" type="button">+ Add condition</button>
+                <button id="btnClearWhereUpdate" class="btn ghost" type="button">Clear</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- DELETE options -->
+        <div id="deleteOptions" class="block hidden">
+          <div class="row wrap">
+            <div class="field grow">
+              <label class="label">WHERE filters</label>
+              <div id="whereListDelete" class="where-list"></div>
+              <div class="row">
+                <button id="btnAddWhereDelete" class="btn" type="button">+ Add condition</button>
+                <button id="btnClearWhereDelete" class="btn ghost" type="button">Clear</button>
+              </div>
+              <div class="small warn">Be careful: DELETE without WHERE deletes everything.</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-header">
+        <h2>3) Output SQL</h2>
+        <div class="hint">Copy or download. History is saved in your browser.</div>
+      </div>
+
+      <div class="output">
+        <div class="row wrap">
+          <button id="btnGenerate" class="btn primary" type="button">Generate SQL</button>
+          <button id="btnCopy" class="btn" type="button">Copy</button>
+          <button id="btnSave" class="btn ghost" type="button">Download .sql</button>
+          <span id="genStatus" class="status">Ready.</span>
+        </div>
+
+        <pre id="sqlOutput" class="code" spellcheck="false">-- Your SQL will appear here</pre>
+
+        <div class="divider"></div>
+
+        <div class="history">
+          <div class="row">
+            <h3>History</h3>
+            <div class="row">
+              <button id="btnClearHistory" class="btn ghost" type="button">Clear history</button>
+            </div>
+          </div>
+          <div id="historyList" class="history-list"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div>Made for quick SQL building • Works offline • © <span id="year"></span></div>
+    <div class="muted">Tip: Use a local server for best experience: <code>python -m http.server</code></div>
+  </footer>
+
+  <script src="assets/app.js"></script>
+</body>
+</html>
